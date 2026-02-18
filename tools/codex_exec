@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+codex_exec: missing instruction.
+Usage: codex_exec "<instruction>"  or  echo "<instruction>" | codex_exec
+EOF
+}
+
+main() {
+  local instruction
+  local system_prompt
+
+  if [ "$#" -gt 0 ]; then
+    instruction="$*"
+  else
+    # No args: only read stdin if it's not a TTY (i.e., piped input)
+    if [ -t 0 ]; then
+      usage
+      return 2
+    fi
+    instruction="$(cat)"
+  fi
+
+  # Trim-check: error if empty/whitespace
+  if [ -z "${instruction//[[:space:]]/}" ]; then
+    echo "codex_exec: missing instruction (empty stdin)." >&2
+    return 2
+  fi
+
+  system_prompt="SYSTEM: use resource available at this directory; finish the task as soon as possible if the user want an answer;if needed, also check ~/.zshrc for environment variables"
+
+  {
+    printf '%s\n\n' "$system_prompt"
+    printf 'USER: %s\n' "$instruction"
+  } | codex exec --yolo --skip-git-repo-check -
+}
+
+main "$@"
